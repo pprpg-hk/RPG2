@@ -152,6 +152,19 @@
   .log-drop { color: #fbbf24; }
   .log-card { color: #c084fc; font-weight: 700; }
   .log-quest { color: #34d399; }
+  .log-chat { color: #e2e8f0; }
+  .log-chat-me { color: #fde047; }
+  #hud-log.collapsed #chat-input-row { display: none !important; }
+  #chat-input-row {
+    display: none; align-items: center; gap: 4px; padding: 4px 6px;
+    background: rgba(10, 12, 20, 0.96); border-top: 1px solid rgba(140,106,50,0.45);
+  }
+  #chat-input-row.visible { display: flex; }
+  #chat-msg-input {
+    flex: 1; min-width: 0; padding: 3px 7px; font-size: 11px;
+    background: #0c0e18; border: 1px solid #8c6a32; color: #fff; border-radius: 4px; outline: none;
+  }
+  #chat-msg-input:focus { border-color: #fde047; }
 
   /* Bottom Center Action Bar */
   #hud-action-bar {
@@ -482,10 +495,15 @@
           <span id="ui-cards-cnt">🃏 卡片 0/75</span>
         </div>
       </div>
+      <div id="online-pill" class="rpg-box" title="點擊查看目前在線玩家列表" style="padding:4px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;border:1.5px solid #22c55e;background:rgba(12,24,18,0.88);margin-bottom:4px;width:176px;">
+        <span style="color:#dcfce7;font-weight:700;">🟢 在線玩家</span>
+        <b id="ui-online-cnt" style="color:#4ade80;">1 人</b>
+      </div>
       <div class="util-row" style="flex-wrap:wrap;justify-content:flex-end;max-width:176px;">
         <button class="rpg-btn icon-btn" id="btn-events" title="限時活動 (打怪/升級)">🎉<span class="red-dot" id="dot-event"></span></button>
         <button class="rpg-btn icon-btn" id="btn-rank" title="各職業等級排行榜">🏆</button>
         <button class="rpg-btn icon-btn" id="btn-friends" title="好友與查看裝備">👥</button>
+        <button class="rpg-btn icon-btn" id="btn-chat-quick" title="打開實時聊天室">💬</button>
         <button class="rpg-btn icon-btn" id="btn-guild" title="公會系統">🏰</button>
         <button class="rpg-btn icon-btn" id="btn-quests" title="任務與成就">📜<span class="red-dot" id="dot-quest"></span></button>
         <button class="rpg-btn icon-btn" id="btn-cards" title="怪物圖鑑與卡片">🃏<span class="red-dot" id="dot-card"></span></button>
@@ -501,13 +519,18 @@
     <!-- Bottom Left: Solo Adventure Log -->
     <div id="hud-log" class="rpg-box">
       <div class="log-tabs" id="log-tabs">
-        <button class="log-tab active" data-ch="all">全部日誌</button>
-        <button class="log-tab" data-ch="drop">掉落/卡片</button>
+        <button class="log-tab active" data-ch="all">全部</button>
+        <button class="log-tab" data-ch="drop">掉落</button>
         <button class="log-tab" data-ch="quest">任務</button>
         <button class="log-tab" data-ch="sys">系統</button>
+        <button class="log-tab" data-ch="chat">💬聊天<span id="chat-unread-dot" style="display:none;color:#f87171;margin-left:2px;">●</span></button>
         <button style="margin-left:auto;background:none;border:none;color:var(--gold);cursor:pointer;font-size:11px;" id="btn-log-toggle">▼</button>
       </div>
       <div id="log-body"></div>
+      <div id="chat-input-row">
+        <input id="chat-msg-input" type="text" maxlength="80" placeholder="輸入訊息即時聊天 (Enter發送)..." autocomplete="off">
+        <button class="rpg-btn primary" id="btn-chat-send" style="padding:2px 8px;font-size:10.5px;">發送</button>
+      </div>
     </div>
 
     <div id="ctrl-hint">WASD/方向鍵 移動 ｜ Space 跳躍(4階翼留殘影) ｜ J/點擊 普攻 ｜ 1-6 放技 ｜ 踩傳送陣切圖</div>
@@ -593,6 +616,7 @@
       </div>
 
       <!-- Login Panel -->
+      <div id="fb-status-pill" style="text-align:center;font-size:11px;color:#facc15;margin-bottom:8px;">🟡 Firebase 檢查連線中...</div>
       <div id="auth-panel-login" style="max-width:400px;margin:0 auto;">
         <div style="margin-bottom:10px;">
           <div style="font-size:11.5px;color:var(--gold);font-weight:700;margin-bottom:4px;">帳號 (Username)</div>
@@ -603,8 +627,9 @@
           <input id="login-pass" type="password" placeholder="請輸入密碼" maxlength="24" style="width:100%;padding:8px 10px;background:#0c0e18;border:1.5px solid #8c6a32;color:#fff;border-radius:6px;font-weight:700;">
         </div>
         <div id="login-err" style="color:#f87171;font-size:11.5px;margin-bottom:8px;min-height:16px;text-align:center;"></div>
-        <div style="text-align:center;">
+        <div style="text-align:center;display:flex;flex-direction:column;gap:6px;">
           <button class="rpg-btn primary" id="btn-do-login" style="padding:9px 32px;font-size:14px;width:100%;">🚪 登入並繼續冒險</button>
+          <button class="rpg-btn danger" id="btn-do-delete-acc" style="padding:6px 16px;font-size:12px;width:100%;">🗑️ 刪除帳號（需輸入帳號與密碼確認）</button>
         </div>
         <div id="saved-acc-list" style="margin-top:12px;font-size:11px;color:var(--text-dim);text-align:center;"></div>
       </div>
@@ -649,31 +674,43 @@
   /* =========================================================================
      1. HD ASSET SOURCES (6 DISTINCT MAPS + 17 TRANSPARENT SPRITES)
      ========================================================================= */
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.0.1';
   const SITE_URL = 'https://pprpg-hk.github.io/RPG2/';
   const VERSION_JSON_URL = 'https://pprpg-hk.github.io/RPG2/version.json';
   let latestRemoteInfo = null;
 
   async function checkForGameUpdate(manual = false) {
+    let info = null;
+    let fetchErr = '';
     try {
       const res = await fetch(VERSION_JSON_URL + '?t=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const info = await res.json();
-      if (info && info.version && info.version !== APP_VERSION) {
+      info = await res.json();
+      if (info && info.version && fbDb) {
+        try { fbDb.ref('dawn_rpg/meta').set(info).catch(() => {}); } catch (e) {}
+      }
+    } catch (e) {
+      fetchErr = e && e.message ? e.message : '無法連線';
+      if (fbDb) {
+        try {
+          const snap = await fbDb.ref('dawn_rpg/meta').once('value');
+          if (snap.val() && snap.val().version) info = snap.val();
+        } catch (e2) {}
+      }
+    }
+    if (info && info.version) {
+      if (info.version !== APP_VERSION) {
         latestRemoteInfo = info;
         const dot = document.getElementById('dot-update');
         if (dot) dot.classList.add('show');
         showToast(`🎉 發現新版本 v${info.version}！點擊右上角 🔄 立即更新`);
-        if (manual) openModal('update');
       } else {
-        latestRemoteInfo = info || { version: APP_VERSION, notes: '目前已是最新版本。' };
-        if (manual) openModal('update');
+        latestRemoteInfo = info;
       }
-    } catch (e) {
-      if (manual) {
-        latestRemoteInfo = { error: true };
-        openModal('update');
-      }
+      if (manual) openModal('update');
+    } else if (manual) {
+      latestRemoteInfo = { error: true, reason: fetchErr };
+      openModal('update');
     }
   }
 
@@ -1373,35 +1410,14 @@
     { id: 'ev_l6', goal: 100, gold: 65000, gem: 800, stones: 90, title: '五轉神皇：達到 Lv.100' }
   ];
 
-  const PEER_ROSTER = [
-    { name: '蒼藍劍聖',   line: 'sword',    jobId: 't5_paladin',     lv: 118, cp: 84200, wing: 8 },
-    { name: '星野遙',     line: 'mage',     jobId: 't5_archmage',    lv: 114, cp: 79500, wing: 7 },
-    { name: '疾風小魚',   line: 'scout',    jobId: 't5_sniper',      lv: 109, cp: 73400, wing: 7 },
-    { name: '晨曦聖女',   line: 'priest',   jobId: 't5_seraph',      lv: 105, cp: 68900, wing: 6 },
-    { name: '阿修羅HK',   line: 'martial',  jobId: 't5_asura',       lv: 102, cp: 76100, wing: 7 },
-    { name: '黃金大亨',   line: 'merchant', jobId: 't4_mogul',       lv: 94,  cp: 54200, wing: 5 },
-    { name: '龍魂凱撒',   line: 'tamer',    jobId: 't4_dragonrider', lv: 89,  cp: 51800, wing: 5 },
-    { name: '星音繆斯',   line: 'bard',     jobId: 't4_starlight',   lv: 86,  cp: 48600, wing: 5 },
-    { name: '奶茶三分糖', line: 'sword',    jobId: 't4_warlord',     lv: 82,  cp: 44300, wing: 4 },
-    { name: '冰霜魔女',   line: 'mage',     jobId: 'frostlord',      lv: 74,  cp: 36500, wing: 4 },
-    { name: '夜影千尋',   line: 'scout',    jobId: 'nightblade',     lv: 68,  cp: 31200, wing: 3 },
-    { name: '聖光阿豪',   line: 'priest',   jobId: 'oracle',         lv: 63,  cp: 27800, wing: 3 },
-    { name: '百獸小月',   line: 'tamer',    jobId: 'alpha',          lv: 58,  cp: 23400, wing: 3 },
-    { name: '居合宗次郎', line: 'martial',  jobId: 'kensei',         lv: 52,  cp: 21500, wing: 2 },
-    { name: '緋紅舞姬',   line: 'bard',     jobId: 'blade_dancer',   lv: 46,  cp: 17900, wing: 2 },
-    { name: '鍊金老王',   line: 'merchant', jobId: 'alchemist',      lv: 41,  cp: 14600, wing: 2 }
-  ];
-
-  function getPeerEquipment(peer) {
-    const rar = peer.lv >= 100 ? 5 : peer.lv >= 75 ? 4 : peer.lv >= 45 ? 3 : 2;
-    const enh = Math.min(15, Math.floor(peer.lv / 8));
-    const slots = ['weapon', 'armor', 'helm', 'boots', 'ring', 'amulet'];
-    return slots.map((sl, idx) => {
-      const it = makeEquipItem(sl, peer.lv, Math.max(1, rar - (idx % 2)));
-      it.enh = enh;
-      return it;
-    });
-  }
+  // 真實玩家即時排行榜與聊天室同步儲存 (無任何假玩家)
+  const liveRankPeers = {}; // { username_or_name: { username, name, line, jobId, lv, cp, wing, mechaLv, equip, ts } }
+  const CHAT_STORAGE_KEY = 'dawn_world_chat_v1';
+  let ChatMessages = [];
+  try {
+    const rawChat = localStorage.getItem(CHAT_STORAGE_KEY);
+    if (rawChat) ChatMessages = JSON.parse(rawChat) || [];
+  } catch (e) { ChatMessages = []; }
 
   // 星夢風格：戰甲系統 (Battle Armor Exosuits)
   const MECHA_ARMORS = [
@@ -1517,22 +1533,105 @@
   };
 
   let fbDb = null;
+  let fbConnected = false;
   let fbOnlineRef = null;
   let fbMapListener = null;
+  let fbChatBound = false;
   const remotePeers = {}; // { username: { name, x, y, jobId, gender, wingTier, mountId, ts } }
 
-  try {
-    if (window.firebase && !firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
+  function fbSafeKey(u) {
+    return String(u || '').replace(/[.#$\[\]\/]/g, '_');
+  }
+
+  function initFirebase() {
+    if (fbDb) return true;
+    try {
+      if (window.firebase && !firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      if (window.firebase && firebase.database) {
+        fbDb = firebase.database();
+        fbDb.ref('.info/connected').on('value', s => {
+          fbConnected = !!s.val();
+          const el = document.getElementById('fb-status-pill');
+          if (el) {
+            el.innerHTML = fbConnected ? '🟢 Firebase 雲端已連線' : '🟡 Firebase 連線中...';
+            el.style.color = fbConnected ? '#4ade80' : '#facc15';
+          }
+        });
+        if (!fbChatBound) {
+          fbChatBound = true;
+          fbDb.ref('dawn_rpg/chat').limitToLast(30).on('child_added', snap => {
+            const val = snap.val();
+            if (val) appendChatMessage(val);
+          });
+        }
+        return true;
+      }
+    } catch (e) { fbDb = null; }
+    return false;
+  }
+  initFirebase();
+
+  let fbGlobalOnlineBound = false;
+  function getCurrentRoomLabel() {
+    if (S.mode === 'tower') return `無限塔 ${S.towerFloor || 1}F`;
+    if (S.mode === 'temple') return '破曉轉職神殿';
+    if (S.mode === 'dungeon') {
+      const dg = (typeof DUNGEON_DEFS !== 'undefined' && DUNGEON_DEFS.find(d => d.id === S.activeDungeonId));
+      return dg ? dg.name : '組隊副本';
     }
-    if (window.firebase && firebase.database) {
-      fbDb = firebase.database();
-    }
-  } catch (e) { fbDb = null; }
+    const mp = (typeof MAPS !== 'undefined' && MAPS[S.mapId]);
+    return mp ? mp.name : `地圖 ${S.mapId}`;
+  }
+
+  function bindGlobalOnlineListener() {
+    if (!fbDb || fbGlobalOnlineBound) return;
+    fbGlobalOnlineBound = true;
+    try {
+      fbDb.ref('dawn_rpg/online').on('value', snap => {
+        const rooms = snap.val() || {};
+        const now = Date.now();
+        for (const k in liveRankPeers) {
+          if (liveRankPeers[k] && liveRankPeers[k]._fromFb) delete liveRankPeers[k];
+        }
+        for (const rKey in rooms) {
+          const users = rooms[rKey] || {};
+          for (const u in users) {
+            const p = users[u];
+            if (!p || (now - (p.ts || 0)) >= 30000) continue;
+            liveRankPeers[u] = {
+              username: u,
+              name: p.name || u,
+              line: (typeof JOBS !== 'undefined' && JOBS[p.jobId]?.line) || 'sword',
+              jobId: p.jobId || 't0_sword',
+              lv: p.lv || 1,
+              cp: p.cp || ((p.lv || 1) * 420),
+              wing: p.wingTier || 1,
+              mechaLv: p.mechaLv || 0,
+              roomKey: rKey,
+              roomName: p.roomName || rKey,
+              ts: p.ts,
+              online: true,
+              _fromFb: true
+            };
+          }
+        }
+        lastRankSyncTs = Date.now();
+        if (typeof updateOnlinePill === 'function') updateOnlinePill();
+        if (currentModal === 'rank') {
+          const bEl = document.getElementById('modal-body');
+          if (bEl && document.getElementById('modal-backdrop')?.classList.contains('open')) renderRankModal(bEl);
+        }
+      });
+    } catch (e) {}
+  }
 
   function syncFirebasePresence() {
     if (!fbDb || !currentUsername || !S.registered) return;
+    bindGlobalOnlineListener();
     const roomKey = S.mode === 'field' ? `map_${S.mapId}` : `${S.mode}_${S.towerFloor || 1}`;
+    const safeU = fbSafeKey(currentUsername);
     try {
       if (fbOnlineRef && fbOnlineRef._roomKey !== roomKey) {
         if (fbMapListener) fbDb.ref(`dawn_rpg/online/${fbOnlineRef._roomKey}`).off('value', fbMapListener);
@@ -1540,7 +1639,7 @@
         fbOnlineRef = null;
       }
       if (!fbOnlineRef) {
-        fbOnlineRef = fbDb.ref(`dawn_rpg/online/${roomKey}/${currentUsername}`);
+        fbOnlineRef = fbDb.ref(`dawn_rpg/online/${roomKey}/${safeU}`);
         fbOnlineRef._roomKey = roomKey;
         fbOnlineRef.onDisconnect().remove();
         fbMapListener = fbDb.ref(`dawn_rpg/online/${roomKey}`).on('value', snap => {
@@ -1548,16 +1647,18 @@
           for (const k in remotePeers) delete remotePeers[k];
           const now = Date.now();
           for (const u in val) {
-            if (u !== currentUsername && val[u] && (now - (val[u].ts || 0)) < 25000) {
+            if (u !== safeU && val[u] && (now - (val[u].ts || 0)) < 25000) {
               remotePeers[u] = val[u];
             }
           }
         });
       }
+      const st = (typeof calcPlayerStats === 'function') ? calcPlayerStats() : { cp: 0 };
       fbOnlineRef.set({
-        name: S.name, x: Math.round(World.player.x), y: Math.round(World.player.y),
+        username: currentUsername, name: S.name, x: Math.round(World.player.x), y: Math.round(World.player.y),
         flip: !!World.player.flip, jobId: S.jobId, gender: S.gender,
-        wingTier: S.wingTier || 1, mountId: S.activeMount || 0, ts: Date.now()
+        lv: S.lv, cp: st.cp || 0, wingTier: S.wingTier || 1, mountId: S.activeMount || 0,
+        mechaLv: S.mechaLv || 0, roomName: getCurrentRoomLabel(), ts: Date.now()
       }).catch(() => {});
     } catch (e) {}
   }
@@ -1582,8 +1683,7 @@
   function ensureBuiltInGmAccount() {
     try {
       const gmHash = hashPassword('gm5110');
-      ensureBuiltInGmAccount();
-    const idx = getAccountsIndex();
+      const idx = getAccountsIndex();
       if (!idx['gm001'] || idx['gm001'].pwHash !== gmHash) {
         idx['gm001'] = { pwHash: gmHash, createdAt: (idx['gm001'] && idx['gm001'].createdAt) || Date.now(), isGM: true };
         saveAccountsIndex(idx);
@@ -1634,7 +1734,7 @@
       mountsOwned: [], activeMount: 0,
       activeTitle: 't_newbie', bossPts: 0,
       cards: {}, bestiary: {}, bestiaryClaimed: [], claimedQuests: [], claimedEvents: [],
-      friends: ['蒼藍劍聖', '星野遙'],
+      friends: [],
       guild: null,
       shopStock: [], lastSaveTs: Date.now(), pendingOfflineSec: 0, kills: 0
     };
@@ -1666,7 +1766,46 @@
     if (!S.shopStock || S.shopStock.length === 0) refreshShop();
   }
 
+  async function deleteAccountRecord(u) {
+    if (!u || u === 'gm001') return false;
+    const idx = getAccountsIndex();
+    if (idx[u]) { delete idx[u]; saveAccountsIndex(idx); }
+    try { localStorage.removeItem('dawn_save_' + u); } catch (e) {}
+    if (localStorage.getItem(CURRENT_USER_KEY) === u) {
+      try { localStorage.removeItem(CURRENT_USER_KEY); } catch (e) {}
+    }
+    if (currentUsername === u) { currentUsername = null; }
+    delete liveRankPeers[u];
+    if (initFirebase() && fbDb) {
+      try { await fbDb.ref(`dawn_rpg/accounts/${fbSafeKey(u)}`).remove(); } catch (e) {}
+      try {
+        if (fbOnlineRef) { await fbOnlineRef.remove(); }
+      } catch (e) {}
+    }
+    return true;
+  }
+
+  function cleanupDeletedTestAccounts() {
+    try {
+      const idx = getAccountsIndex();
+      if (idx['123'] || localStorage.getItem('dawn_save_123') || localStorage.getItem(CURRENT_USER_KEY) === '123') {
+        delete idx['123'];
+        saveAccountsIndex(idx);
+        localStorage.removeItem('dawn_save_123');
+        if (localStorage.getItem(CURRENT_USER_KEY) === '123') localStorage.removeItem(CURRENT_USER_KEY);
+      }
+      if (!localStorage.getItem('dawn_cleaned_123_v1')) {
+        if (initFirebase() && fbDb) {
+          fbDb.ref('dawn_rpg/accounts/123').remove().then(() => {
+            try { localStorage.setItem('dawn_cleaned_123_v1', '1'); } catch (e) {}
+          }).catch(() => {});
+        }
+      }
+    } catch (e) {}
+  }
+
   function loadState() {
+    cleanupDeletedTestAccounts();
     ensureBuiltInGmAccount();
     try {
       const lastUser = localStorage.getItem(CURRENT_USER_KEY);
@@ -1683,10 +1822,16 @@
   function saveState() {
     if (!currentUsername) return;
     S.lastSaveTs = Date.now();
+    try { S.cachedCp = calcPlayerStats().cp; } catch (e) {}
     try { localStorage.setItem('dawn_save_' + currentUsername, JSON.stringify(S)); } catch (e) {}
-    if (fbDb && S.registered) {
+    if (initFirebase() && fbDb && S.registered) {
       try {
-        fbDb.ref(`dawn_rpg/accounts/${currentUsername}/saveState`).set(S).catch(() => {});
+        const fk = fbSafeKey(currentUsername);
+        fbDb.ref(`dawn_rpg/accounts/${fk}/saveState`).set(S).catch(() => {});
+        const idx = getAccountsIndex();
+        if (idx[currentUsername] && idx[currentUsername].pwHash) {
+          fbDb.ref(`dawn_rpg/accounts/${fk}/pwHash`).set(idx[currentUsername].pwHash).catch(() => {});
+        }
       } catch (e) {}
     }
   }
@@ -3541,8 +3686,30 @@
     renderLog();
   }
 
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
   function renderLog() {
     const body = document.getElementById('log-body');
+    const chatRow = document.getElementById('chat-input-row');
+    if (activeLogTab === 'chat') {
+      if (chatRow) chatRow.classList.add('visible');
+      const dot = document.getElementById('chat-unread-dot');
+      if (dot) dot.style.display = 'none';
+      if (ChatMessages.length === 0) {
+        body.innerHTML = `<div style="color:var(--text-dim);font-size:10.5px;">💬 歡迎來到破曉幻界實時聊天室！輸入訊息即可與同服玩家即時對話。</div>`;
+      } else {
+        body.innerHTML = ChatMessages.slice(-40).map(m => {
+          const isMe = S.registered && (m.username ? m.username === currentUsername : m.from === S.name);
+          const t = m.ts ? new Date(m.ts).toTimeString().slice(0, 5) : '';
+          return `<div class="${isMe ? 'log-chat-me' : 'log-chat'}"><span style="color:#64748b;font-size:9.5px;">[${t}]</span> <b style="color:${isMe ? '#fde047' : '#38bdf8'}">${escHtml(m.from)}</b><span style="color:#94a3b8;font-size:9.5px;">(Lv.${m.lv || 1})</span>: ${escHtml(m.text)}</div>`;
+        }).join('');
+      }
+      body.scrollTop = body.scrollHeight;
+      return;
+    }
+    if (chatRow) chatRow.classList.remove('visible');
     const list = activeLogTab === 'all' ? Logs : Logs.filter(x => x.ch === activeLogTab);
     body.innerHTML = list.slice(-20).map(l => `<div class="log-${l.ch}">• ${l.msg}</div>`).join('');
     body.scrollTop = body.scrollHeight;
@@ -3680,7 +3847,7 @@
       dungeon: '⚔️ 組隊副本大廳 (1-5人 · 20/40/60Lv)',
       deity: '⛩️ 職業守護神神諭',
       events: '🎉 限時慶典活動 (打怪與升級衝刺)',
-      rank: '🏆 全服與各職業等級排行榜',
+      rank: '🟢 在線玩家與全服排行榜',
       friends: '👥 好友系統與裝備檢視',
       guild: '🏰 破曉公會系統',
       shop: '🏪 藥劑補給、裝備商店與寵物',
@@ -3703,7 +3870,7 @@
       deity: [['oracle', '神明轉職引導']],
       gm: [['ctrl', 'GM 指令與測試工具']],
       events: [['kills', '打怪數量活動'], ['levels', '衝等升級活動']],
-      rank: [['all', '全服總榜'], ['byjob', '各職業等級榜']],
+      rank: [['online', '🟢 在線玩家'], ['all', '全服總榜'], ['byjob', '各職業等級榜']],
       friends: [['list', '好友名單與搜尋']],
       guild: [['hall', '公會大廳與科技'], ['shop', '公會貢獻商店']],
       shop: [['pots', '藥劑與強化石'], ['eq', '商店裝備'], ['mounts', '坐騎廄 (20隻)'], ['pets', '像素寵物']],
@@ -4309,108 +4476,169 @@
   }
 
   let rankJobFilter = 'sword';
+  let lastRankSyncTs = Date.now();
   function getAllRankEntries() {
     const mySt = calcPlayerStats();
-    const me = { name: S.name, line: JOBS[S.jobId].line, jobId: S.jobId, lv: S.lv, cp: mySt.cp, wing: S.wingTier, isMe: true };
-    const all = [me, ...PEER_ROSTER.map(p => ({ ...p, isMe: false }))];
+    const mapByKey = {};
+    if (S.registered) {
+      const meKey = currentUsername || S.name;
+      mapByKey[meKey] = {
+        username: currentUsername || S.name,
+        name: S.name, line: JOBS[S.jobId]?.line || 'sword', jobId: S.jobId,
+        lv: S.lv, cp: mySt.cp, wing: S.wingTier || 1, mechaLv: S.mechaLv || 0,
+        equip: S.equip, isMe: true, online: true
+      };
+    }
+    // 1. Real registered accounts in localStorage
     try {
       const idx = getAccountsIndex();
       for (const u in idx) {
-        if (u === S.username) continue;
+        if (u === currentUsername) continue;
         const raw = localStorage.getItem('dawn_save_' + u);
         if (raw) {
           const ps = JSON.parse(raw);
-          all.push({ name: ps.name || u, line: JOBS[ps.jobId]?.line || 'sword', jobId: ps.jobId || 't0_sword', lv: ps.lv || 1, cp: (ps.lv||1)*420, wing: ps.wingTier || 1, isMe: false, savedObj: ps });
+          mapByKey[u] = {
+            username: u, name: ps.name || u, line: JOBS[ps.jobId]?.line || 'sword',
+            jobId: ps.jobId || 't0_sword', lv: ps.lv || 1,
+            cp: ps.cachedCp || ((ps.lv || 1) * 420), wing: ps.wingTier || 1,
+            mechaLv: ps.mechaLv || 0, equip: ps.equip, savedObj: ps,
+            isMe: false, online: false
+          };
         }
       }
     } catch (e) {}
-    return all;
+    // 2. Real live peers from WebSocket / BroadcastChannel / Firebase
+    const now = Date.now();
+    for (const k in liveRankPeers) {
+      const lp = liveRankPeers[k];
+      if (!lp || k === currentUsername || lp.name === S.name) continue;
+      mapByKey[k] = {
+        ...mapByKey[k],
+        ...lp,
+        isMe: false,
+        online: lp.ts ? (now - lp.ts < 20000) : !!lp.online
+      };
+    }
+    return Object.values(mapByKey);
   }
 
   function inspectPeerModal(peerName) {
     const all = getAllRankEntries();
     const p = all.find(x => x.name === peerName);
-    if (!p) return showToast('找不到該玩家資料');
-    const equips = p.savedObj
-      ? EQUIP_SLOTS.map(sl => p.savedObj.equip?.[sl.id]).filter(Boolean)
-      : getPeerEquipment(p);
+    if (!p) return showToast('找不到該真實玩家資料');
+    const equipSrc = p.savedObj?.equip || p.equip || {};
+    const equips = EQUIP_SLOTS.map(sl => equipSrc[sl.id]).filter(Boolean);
     const job = JOBS[p.jobId] || JOBS.t0_sword;
+    const mecha = MECHA_ARMORS[p.mechaLv || 0] || MECHA_ARMORS[0];
     const bodyEl = document.getElementById('modal-body');
-    document.getElementById('modal-title').textContent = `🔍 查看玩家裝備：${p.name}`;
+    document.getElementById('modal-title').textContent = `🔍 查看真實玩家裝備：${p.name}`;
     document.getElementById('modal-tabs').innerHTML = `<button class="modal-tab active" id="btn-back-friends">← 返回列表</button>`;
     document.getElementById('btn-back-friends').onclick = () => openModal('friends');
     bodyEl.innerHTML = `
       <div class="sub-card highlight" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-        <div><b style="font-size:15px;color:var(--gold-bright)">${p.name}</b> ｜ <span style="color:${job.color}">${job.name}</span> ｜ Lv.${p.lv} ｜ 翅膀 ${p.wing} 階</div>
-        <div style="color:#f87171;font-weight:800;">⚔️ 戰力 ${p.cp.toLocaleString()}</div>
+        <div><b style="font-size:15px;color:var(--gold-bright)">${p.name}</b> ｜ <span style="color:${job.color}">${job.name}</span> ｜ Lv.${p.lv} ｜ 翅膀 ${p.wing || 1} 階${mecha.id > 0 ? ` ｜ 🛡️ ${mecha.name}` : ''}</div>
+        <div style="color:#f87171;font-weight:800;">⚔️ 戰力 ${(p.cp || 0).toLocaleString()}</div>
       </div>
-      <div class="grid-2">
-        ${equips.map(it => `<div class="sub-card rar-${it.rarity}">
-          <div class="section-h"><span>${EQUIP_SLOTS.find(s=>s.id===it.slot)?.icon || '⚔️'} ${it.name} ${it.enh>0?`+${it.enh}`:''}</span><span>Lv.${it.lv} ${RARITY_NAMES[it.rarity]}</span></div>
-          <div style="font-size:11.5px;">攻+${Math.floor(it.atk*(1+(it.enh||0)*0.14))} ｜ 防+${Math.floor(it.def*(1+(it.enh||0)*0.14))} ｜ 血+${Math.floor(it.hp*(1+(it.enh||0)*0.14))}</div>
-        </div>`).join('')}
-      </div>`;
+      ${equips.length === 0
+        ? '<div class="sub-card" style="color:var(--text-dim);">該玩家暫未穿戴裝備或正在跨服連線同步中。</div>'
+        : `<div class="grid-2">
+          ${equips.map(it => `<div class="sub-card rar-${it.rarity}">
+            <div class="section-h"><span>${EQUIP_SLOTS.find(s=>s.id===it.slot)?.icon || '⚔️'} ${it.name} ${it.enh>0?`+${it.enh}`:''}</span><span>Lv.${it.lv} ${RARITY_NAMES[it.rarity]}</span></div>
+            <div style="font-size:11.5px;">攻+${Math.floor(it.atk*(1+(it.enh||0)*0.14))} ｜ 防+${Math.floor(it.def*(1+(it.enh||0)*0.14))} ｜ 血+${Math.floor(it.hp*(1+(it.enh||0)*0.14))}</div>
+          </div>`).join('')}
+        </div>`}`;
+  }
+
+  function updateOnlinePill() {
+    const el = document.getElementById('ui-online-cnt');
+    if (!el) return;
+    try {
+      const entries = getAllRankEntries().filter(e => e.online);
+      el.textContent = `${Math.max(1, entries.length)} 人`;
+    } catch (e) {}
   }
 
   function renderRankModal(bodyEl) {
-    let entries = getAllRankEntries();
-    let filterBar = '';
-    if (currentSubTab === 'byjob') {
+    let allEntries = getAllRankEntries();
+    let entries = allEntries;
+    const onlineCnt = allEntries.filter(e => e.online).length;
+    let filterBar = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11px;color:#4ade80;">
+      <span>🟢 即時自動更新中（目前在線：<b>${onlineCnt} 人</b> · 總註冊紀錄：${allEntries.length} 人）</span>
+      <span style="color:var(--text-dim);">更新時間：${new Date(lastRankSyncTs).toTimeString().slice(0, 8)}</span>
+    </div>`;
+    if (currentSubTab === 'online') {
+      entries = entries.filter(e => e.online);
+    } else if (currentSubTab === 'byjob') {
       entries = entries.filter(e => e.line === rankJobFilter);
-      filterBar = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+      filterBar += `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
         ${JOB_LINES.map(l => `<button class="rpg-btn ${rankJobFilter === l.id ? 'primary' : ''}" style="padding:3px 8px;font-size:11px;" data-rjf="${l.id}">${l.icon} ${l.name.replace('系','')}</button>`).join('')}
       </div>`;
     }
-    entries.sort((a, b) => b.lv - a.lv || b.cp - a.cp);
+    entries.sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || b.lv - a.lv || b.cp - a.cp);
 
+    const myRoom = getCurrentRoomLabel();
     bodyEl.innerHTML = `${filterBar}
       <div style="display:flex;flex-direction:column;gap:6px;">
-        ${entries.map((e, i) => {
-          const j = JOBS[e.jobId] || JOBS.t0_sword;
-          const isFriend = (S.friends || []).includes(e.name);
-          return `<div class="sub-card ${e.isMe ? 'highlight' : ''}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <b style="min-width:26px;color:${i<3?'#fde047':'#94a3b8'};font-size:14px;">#${i + 1}</b>
-              <div>
-                <b style="color:${e.isMe?'#fde047':'#fff'}">${e.name}</b> ${e.isMe?'<small style="color:#4ade80">(你)</small>':''}
-                <div style="font-size:11px;color:${j.color}">${j.name} · <b>Lv.${e.lv}</b> · ⚔️ ${e.cp.toLocaleString()}</div>
+        ${entries.length === 0
+          ? '<div class="sub-card" style="color:var(--text-dim);">目前沒有符合條件的玩家紀錄。</div>'
+          : entries.map((e, i) => {
+            const j = JOBS[e.jobId] || JOBS.t0_sword;
+            const isFriend = (S.friends || []).includes(e.name);
+            const locTxt = e.isMe ? myRoom : (e.roomName || '');
+            const sameMap = !e.isMe && e.online && locTxt && locTxt === myRoom;
+            return `<div class="sub-card ${e.isMe ? 'highlight' : ''}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <b style="min-width:26px;color:${i<3?'#fde047':'#94a3b8'};font-size:14px;">#${i + 1}</b>
+                <div>
+                  <b style="color:${e.isMe?'#fde047':'#fff'}">${escHtml(e.name)}</b> ${e.isMe?'<small style="color:#4ade80">(你)</small>':(e.online?'<small style="color:#4ade80">🟢在線</small>':'<small style="color:#94a3b8">離線</small>')} ${locTxt ? `<small style="color:#38bdf8;margin-left:4px;">📍 ${escHtml(locTxt)}</small>` : ''} ${sameMap ? '<small style="color:#fde047;">✨同圖可見</small>' : ''}
+                  <div style="font-size:11px;color:${j.color}">${j.name} · <b>Lv.${e.lv}</b> · ⚔️ ${(e.cp||0).toLocaleString()}</div>
+                </div>
               </div>
-            </div>
-            ${!e.isMe ? `<div style="display:flex;gap:5px;">
-              <button class="rpg-btn" style="padding:3px 8px;font-size:11px;" data-insp="${e.name}">🔍 看裝備</button>
-              <button class="rpg-btn ${isFriend?'':'primary'}" style="padding:3px 8px;font-size:11px;" ${isFriend?'disabled':''} data-addfr="${e.name}">${isFriend?'已加好友':'➕ 加好友'}</button>
-            </div>` : ''}
-          </div>`;
-        }).join('')}
+              ${!e.isMe ? `<div style="display:flex;gap:5px;">
+                <button class="rpg-btn" style="padding:3px 8px;font-size:11px;" data-insp="${escHtml(e.name)}">🔍 看裝備</button>
+                <button class="rpg-btn ${isFriend?'':'primary'}" style="padding:3px 8px;font-size:11px;" ${isFriend?'disabled':''} data-addfr="${escHtml(e.name)}">${isFriend?'已加好友':'➕ 加好友'}</button>
+              </div>` : ''}
+            </div>`;
+          }).join('')}
       </div>`;
     bodyEl.querySelectorAll('[data-rjf]').forEach(b => b.addEventListener('click', () => { rankJobFilter = b.dataset.rjf; renderModal(); }));
     bodyEl.querySelectorAll('[data-insp]').forEach(b => b.addEventListener('click', () => inspectPeerModal(b.dataset.insp)));
     bodyEl.querySelectorAll('[data-addfr]').forEach(b => b.addEventListener('click', () => {
       if (!S.friends) S.friends = [];
       const nm = b.dataset.addfr;
-      if (!S.friends.includes(nm)) { S.friends.push(nm); showToast(`👥 已添加【${nm}】為好友！`); renderModal(); }
+      if (!S.friends.includes(nm)) { S.friends.push(nm); saveState(); showToast(`👥 已添加【${nm}】為好友！`); renderModal(); }
     }));
   }
 
   function renderFriendsModal(bodyEl) {
     if (!S.friends) S.friends = [];
     const all = getAllRankEntries();
+    const otherNames = all.filter(x => !x.isMe).map(x => x.name);
     bodyEl.innerHTML = `
       <div class="sub-card highlight" style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <input id="inp-add-friend" placeholder="輸入玩家名字加好友 (如: 疾風小魚 / 晨曦聖女)" style="flex:1;min-width:200px;padding:6px 10px;background:#0c0e18;border:1.5px solid #8c6a32;color:#fff;border-radius:6px;">
+        <input id="inp-add-friend" placeholder="輸入真實註冊或同服在線玩家名字加好友" style="flex:1;min-width:200px;padding:6px 10px;background:#0c0e18;border:1.5px solid #8c6a32;color:#fff;border-radius:6px;">
         <button class="rpg-btn primary" id="btn-add-friend">➕ 按名字加好友</button>
       </div>
-      <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;">在線可搜尋玩家示例：${PEER_ROSTER.slice(0,6).map(p=>p.name).join('、')}（或本地註冊的其他帳號）</div>
+      <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;">
+        ${otherNames.length > 0 ? `可搜尋真實玩家：${otherNames.slice(0, 8).map(n => escHtml(n)).join('、')}` : '目前只有你一位玩家在線（已移除所有假玩家，其他玩家註冊或連線後即可搜尋添加）。'}
+      </div>
       <div class="grid-2">
-        ${S.friends.length === 0 ? '<div style="color:var(--text-dim)">暫無好友，輸入玩家名字新增吧！</div>' : S.friends.map(fn => {
-          const p = all.find(x => x.name === fn) || { name: fn, jobId: 't0_sword', lv: 1, cp: 500 };
+        ${S.friends.length === 0 ? '<div style="color:var(--text-dim)">暫無好友，輸入真實玩家名字新增，或喺排行榜直接加好友！</div>' : S.friends.map(fn => {
+          const p = all.find(x => x.name === fn);
+          if (!p) {
+            return `<div class="sub-card">
+              <div class="section-h"><span>👤 ${escHtml(fn)}</span><span style="color:#94a3b8">⚪ 未找到/已移除</span></div>
+              <div style="font-size:11.5px;color:var(--text-dim);margin-bottom:8px;">此名單紀錄非目前真實玩家。</div>
+              <button class="rpg-btn danger" style="width:100%" data-fdel="${escHtml(fn)}">移除</button>
+            </div>`;
+          }
           const j = JOBS[p.jobId] || JOBS.t0_sword;
           return `<div class="sub-card">
-            <div class="section-h"><span>👤 ${p.name}</span><span style="color:#4ade80">🟢 在線</span></div>
-            <div style="font-size:11.5px;color:var(--text-dim);margin-bottom:8px;">職業：<b style="color:${j.color}">${j.name}</b> ｜ Lv.${p.lv} ｜ ⚔️ ${p.cp.toLocaleString()}</div>
+            <div class="section-h"><span>👤 ${escHtml(p.name)}</span><span style="color:${p.online?'#4ade80':'#94a3b8'}">${p.online?'🟢 在線':'⚪ 離線'}</span></div>
+            <div style="font-size:11.5px;color:var(--text-dim);margin-bottom:8px;">職業：<b style="color:${j.color}">${j.name}</b> ｜ Lv.${p.lv} ｜ ⚔️ ${(p.cp||0).toLocaleString()}</div>
             <div style="display:flex;gap:6px;">
-              <button class="rpg-btn primary" style="flex:1" data-finsp="${p.name}">🔍 查看對方裝備</button>
-              <button class="rpg-btn danger" data-fdel="${p.name}">刪除</button>
+              <button class="rpg-btn primary" style="flex:1" data-finsp="${escHtml(p.name)}">🔍 查看對方裝備</button>
+              <button class="rpg-btn danger" data-fdel="${escHtml(p.name)}">刪除</button>
             </div>
           </div>`;
         }).join('')}
@@ -4420,13 +4648,13 @@
       if (!nm) return;
       if (nm === S.name) return showToast('不能加自己為好友！');
       const found = all.find(x => x.name === nm);
-      if (!found) return showToast(`❌ 找不到名為「${nm}」的玩家，請檢查名字！`);
+      if (!found) return showToast(`❌ 找不到真實玩家「${nm}」，請確認對方已註冊或在線！`);
       if (S.friends.includes(nm)) return showToast('已在你的好友名單中！');
-      S.friends.push(nm); SFX.coin(); showToast(`👥 成功加【${nm}】為好友！`); renderModal();
+      S.friends.push(nm); saveState(); SFX.coin(); showToast(`👥 成功加【${nm}】為好友！`); renderModal();
     });
     bodyEl.querySelectorAll('[data-finsp]').forEach(b => b.addEventListener('click', () => inspectPeerModal(b.dataset.finsp)));
     bodyEl.querySelectorAll('[data-fdel]').forEach(b => b.addEventListener('click', () => {
-      S.friends = S.friends.filter(x => x !== b.dataset.fdel); renderModal();
+      S.friends = S.friends.filter(x => x !== b.dataset.fdel); saveState(); renderModal();
     }));
   }
 
@@ -4863,7 +5091,8 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="rpg-btn primary" id="btn-export-save">匯出並複製</button>
           <button class="rpg-btn success" id="btn-import-save">匯入存檔</button>
-          <button class="rpg-btn danger" id="btn-reset-save">登出 / 切換帳號</button>
+          <button class="rpg-btn" id="btn-reset-save">登出 / 切換帳號</button>
+          <button class="rpg-btn danger" id="btn-delete-cur-acc">🗑️ 刪除當前帳號</button>
         </div>
       </div>
     </div>`;
@@ -4883,6 +5112,15 @@
     document.getElementById('btn-reset-save').addEventListener('click', () => {
       saveState(); currentUsername = null; try{localStorage.removeItem(CURRENT_USER_KEY);}catch(e){}
       closeModal(); openRegistrationModal('login');
+    });
+    document.getElementById('btn-delete-cur-acc').addEventListener('click', async () => {
+      if (!currentUsername || currentUsername === 'gm001') return showToast('❌ 目前帳號無法刪除');
+      if (!confirm(`確定要永久刪除當前帳號【${currentUsername}】？此操作無法復原！`)) return;
+      const u = currentUsername;
+      await deleteAccountRecord(u);
+      closeModal();
+      openRegistrationModal('login');
+      showToast(`🗑️ 已刪除帳號【${u}】`);
     });
   }
 
@@ -4980,6 +5218,7 @@
     document.getElementById('btn-return-town').addEventListener('click', () => { enterMap('field', 0); showToast('🏰 已傳送回「破曉主城」'); });
     document.getElementById('btn-events').addEventListener('click', () => openModal('events'));
     document.getElementById('btn-rank').addEventListener('click', () => openModal('rank'));
+    document.getElementById('online-pill').addEventListener('click', () => { currentSubTab = 'online'; openModal('rank'); });
     document.getElementById('btn-friends').addEventListener('click', () => openModal('friends'));
     document.getElementById('btn-guild').addEventListener('click', () => openModal('guild'));
     document.getElementById('btn-quests').addEventListener('click', () => openModal('quests'));
@@ -5003,6 +5242,37 @@
     document.getElementById('tp-stay').addEventListener('click', () => enterMap('tower', 0));
     document.getElementById('tp-exit').addEventListener('click', () => enterMap('field', 0));
 
+    document.getElementById('btn-chat-quick').addEventListener('click', () => {
+      const box = document.getElementById('hud-log');
+      if (box.classList.contains('collapsed')) {
+        box.classList.remove('collapsed');
+        document.getElementById('btn-log-toggle').textContent = '▼';
+      }
+      document.querySelectorAll('#log-tabs .log-tab').forEach(x => x.classList.remove('active'));
+      const chatTab = document.querySelector('#log-tabs .log-tab[data-ch="chat"]');
+      if (chatTab) chatTab.classList.add('active');
+      activeLogTab = 'chat';
+      renderLog();
+      setTimeout(() => { const inp = document.getElementById('chat-msg-input'); if (inp) inp.focus(); }, 30);
+    });
+
+    const sendChatHandler = () => {
+      const inp = document.getElementById('chat-msg-input');
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) return;
+      if (!S.registered) return showToast('請先登入或註冊角色！');
+      inp.value = '';
+      sendRealtimeChat(text);
+    };
+    document.getElementById('btn-chat-send').addEventListener('click', sendChatHandler);
+    const chatInp = document.getElementById('chat-msg-input');
+    chatInp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); sendChatHandler(); }
+    });
+    chatInp.addEventListener('keyup', e => e.stopPropagation());
+
     document.querySelectorAll('#log-tabs .log-tab').forEach(t => t.addEventListener('click', () => {
       document.querySelectorAll('#log-tabs .log-tab').forEach(x => x.classList.remove('active'));
       t.classList.add('active'); activeLogTab = t.dataset.ch; renderLog();
@@ -5012,6 +5282,151 @@
       e.currentTarget.textContent = box.classList.contains('collapsed') ? '▲' : '▼';
     });
   }
+
+  // Real-time BroadcastChannel + WebSocket Hub (Chat & Auto-Updating Leaderboard)
+  const liveBC = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('dawn_emberlight_live') : null;
+  let liveWS = null;
+
+  function appendChatMessage(msg) {
+    if (!msg || !msg.text) return;
+    if (msg.id && ChatMessages.some(c => c.id === msg.id)) return;
+    ChatMessages.push(msg);
+    if (ChatMessages.length > 80) ChatMessages = ChatMessages.slice(-80);
+    try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(ChatMessages)); } catch (e) {}
+    if (activeLogTab === 'chat') renderLog();
+    else {
+      const dot = document.getElementById('chat-unread-dot');
+      if (dot) dot.style.display = 'inline';
+    }
+  }
+
+  function sendRealtimeChat(text) {
+    const job = JOBS[S.jobId] || JOBS.t0_sword;
+    const msg = {
+      id: Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      username: currentUsername || S.name,
+      from: S.name,
+      job: job.name,
+      lv: S.lv,
+      text,
+      ts: Date.now()
+    };
+    appendChatMessage(msg);
+    if (liveBC) { try { liveBC.postMessage({ type: 'chat', msg }); } catch (e) {} }
+    if (liveWS && liveWS.readyState === 1) {
+      try { liveWS.send(JSON.stringify({ type: 'chat', ...msg })); } catch (e) {}
+    }
+    if (fbDb) {
+      try { fbDb.ref('dawn_rpg/chat').push(msg).catch(() => {}); } catch (e) {}
+    }
+  }
+
+  function buildMyRankPayload() {
+    const mySt = calcPlayerStats();
+    return {
+      username: currentUsername || S.name,
+      name: S.name,
+      line: JOBS[S.jobId]?.line || 'sword',
+      jobId: S.jobId,
+      lv: S.lv,
+      cp: mySt.cp,
+      wing: S.wingTier || 1,
+      mechaLv: S.mechaLv || 0,
+      roomName: getCurrentRoomLabel(),
+      equip: S.equip,
+      ts: Date.now()
+    };
+  }
+
+  function syncRealtimeHub() {
+    if (!S.registered) return;
+    lastRankSyncTs = Date.now();
+    const payload = buildMyRankPayload();
+    if (liveBC) { try { liveBC.postMessage({ type: 'rank_sync', entry: payload }); } catch (e) {} }
+    if (liveWS && liveWS.readyState === 1) {
+      try {
+        liveWS.send(JSON.stringify({
+          type: 'sync',
+          state: {
+            username: payload.username, name: payload.name, mapId: S.mapId,
+            x: Math.round(World.player.x), y: Math.round(World.player.y),
+            jobId: S.jobId, gender: S.gender, wingTier: S.wingTier || 1,
+            mountId: S.activeMount || 0, mechaLv: S.mechaLv || 0,
+            lv: S.lv, cp: payload.cp, equip: S.equip
+          }
+        }));
+      } catch (e) {}
+    }
+    updateOnlinePill();
+    if (currentModal === 'rank') {
+      const bEl = document.getElementById('modal-body');
+      if (bEl && document.getElementById('modal-backdrop')?.classList.contains('open')) renderRankModal(bEl);
+    }
+  }
+
+  if (liveBC) {
+    liveBC.onmessage = (ev) => {
+      const d = ev.data;
+      if (!d) return;
+      if (d.type === 'chat' && d.msg) appendChatMessage(d.msg);
+      else if (d.type === 'rank_sync' && d.entry) {
+        liveRankPeers[d.entry.username || d.entry.name] = d.entry;
+        lastRankSyncTs = Date.now();
+        if (currentModal === 'rank') {
+          const bEl = document.getElementById('modal-body');
+          if (bEl && document.getElementById('modal-backdrop')?.classList.contains('open')) renderRankModal(bEl);
+        }
+      }
+    };
+  }
+
+  function connectLiveWebSocket() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    if (location.hostname && location.hostname.includes('github.io')) return;
+    const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    try {
+      liveWS = new WebSocket(`${wsProto}//${location.host}`);
+      liveWS.onopen = () => { syncRealtimeHub(); };
+      liveWS.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          if (d.type === 'chat') appendChatMessage(d);
+          else if (d.type === 'chat_history' && Array.isArray(d.list)) d.list.forEach(appendChatMessage);
+          else if (d.type === 'rank_list' && Array.isArray(d.list)) {
+            d.list.forEach(p => { liveRankPeers[p.username || p.name] = p; });
+            lastRankSyncTs = Date.now();
+            if (currentModal === 'rank') {
+              const bEl = document.getElementById('modal-body');
+              if (bEl && document.getElementById('modal-backdrop')?.classList.contains('open')) renderRankModal(bEl);
+            }
+          } else if (d.type === 'peers' && Array.isArray(d.peers)) {
+            for (const k in remotePeers) delete remotePeers[k];
+            d.peers.forEach(p => { remotePeers[p.id] = p; });
+          }
+        } catch (e) {}
+      };
+      liveWS.onclose = () => { liveWS = null; setTimeout(connectLiveWebSocket, 5000); };
+    } catch (e) {}
+  }
+
+  if (fbDb) {
+    try {
+      fbDb.ref('dawn_rpg/chat').limitToLast(30).on('child_added', snap => {
+        const val = snap.val();
+        if (val) appendChatMessage(val);
+      });
+    } catch (e) {}
+  }
+  setInterval(() => { if (S.registered) { saveState(); syncRealtimeHub(); } }, 3000);
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === CHAT_STORAGE_KEY && ev.newValue) {
+      try { ChatMessages = JSON.parse(ev.newValue) || []; if (activeLogTab === 'chat') renderLog(); } catch (e) {}
+    }
+    if (ev.key && ev.key.startsWith('dawn_save_') && currentModal === 'rank') {
+      const bEl = document.getElementById('modal-body');
+      if (bEl && document.getElementById('modal-backdrop')?.classList.contains('open')) renderRankModal(bEl);
+    }
+  });
 
   function gameLoop(now) {
     let dt = Math.min(0.08, (now - lastFrameTs) / 1000);
@@ -5149,12 +5564,54 @@
     tReg.onclick = () => switchAuthTab('reg');
     switchAuthTab(accNames.length === 0 ? 'reg' : defaultMode);
 
-    document.getElementById('saved-acc-list').innerHTML = accNames.length > 0
-      ? `已儲存帳號：${accNames.map(u => `<span style="color:#fde047;margin:0 4px;cursor:pointer;text-decoration:underline;" data-pickacc="${u}">${u}</span>`).join('、')}`
-      : '尚未建立任何本地帳號，請切換至「註冊新帳號創角」。';
-    document.querySelectorAll('[data-pickacc]').forEach(el => el.addEventListener('click', () => {
-      document.getElementById('login-user').value = el.dataset.pickacc;
-    }));
+    const renderSavedAccList = () => {
+      const names = Object.keys(getAccountsIndex()).filter(u => u !== 'gm001');
+      const box = document.getElementById('saved-acc-list');
+      box.innerHTML = names.length > 0
+        ? `已儲存帳號：${names.map(u => `<span style="display:inline-flex;align-items:center;gap:3px;margin:2px 4px;background:rgba(255,255,255,0.06);padding:2px 6px;border-radius:4px;"><span style="color:#fde047;cursor:pointer;text-decoration:underline;" data-pickacc="${escHtml(u)}">${escHtml(u)}</span><button type="button" data-delacc="${escHtml(u)}" title="刪除本地帳號 ${escHtml(u)}" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:11px;padding:0 2px;">✕</button></span>`).join('')}`
+        : '尚未建立任何本地帳號，請切換至「註冊新帳號創角」。';
+      box.querySelectorAll('[data-pickacc]').forEach(el => el.addEventListener('click', () => {
+        document.getElementById('login-user').value = el.dataset.pickacc;
+      }));
+      box.querySelectorAll('[data-delacc]').forEach(btn => btn.addEventListener('click', async () => {
+        const target = btn.dataset.delacc;
+        if (!confirm(`確定要刪除本地帳號【${target}】及其存檔嗎？`)) return;
+        await deleteAccountRecord(target);
+        if (document.getElementById('login-user').value === target) document.getElementById('login-user').value = '';
+        renderSavedAccList();
+        showToast(`🗑️ 已刪除帳號【${target}】`);
+      }));
+    };
+    renderSavedAccList();
+
+    document.getElementById('btn-do-delete-acc').onclick = async () => {
+      const u = document.getElementById('login-user').value.trim();
+      const pw = document.getElementById('login-pass').value;
+      const err = document.getElementById('login-err');
+      if (!u || !pw) { err.textContent = '❌ 請先輸入要刪除的帳號與密碼'; return; }
+      if (u === 'gm001') { err.textContent = '❌ 內建 GM 帳號無法刪除'; return; }
+      const pwH = hashPassword(pw);
+      err.textContent = '⏳ 驗證密碼並刪除帳號中...';
+      let verified = false;
+      const all = getAccountsIndex();
+      if (all[u] && all[u].pwHash === pwH) verified = true;
+      initFirebase();
+      if (!verified && fbDb) {
+        try {
+          const snap = await fbDb.ref(`dawn_rpg/accounts/${fbSafeKey(u)}/pwHash`).once('value');
+          if (snap.val() && snap.val() === pwH) verified = true;
+        } catch (e) {}
+      }
+      if (!verified) { err.textContent = '❌ 帳號不存在或密碼錯誤，無法刪除！'; return; }
+      if (!confirm(`確定要永久刪除帳號【${u}】（包含本地與雲端存檔）？此操作無法復原！`)) { err.textContent = ''; return; }
+      await deleteAccountRecord(u);
+      document.getElementById('login-user').value = '';
+      document.getElementById('login-pass').value = '';
+      err.style.color = '#4ade80';
+      err.textContent = `✅ 已永久刪除帳號【${u}】！`;
+      setTimeout(() => { err.style.color = '#f87171'; }, 2500);
+      renderSavedAccList();
+    };
 
     document.getElementById('btn-do-login').onclick = async () => {
       const u = document.getElementById('login-user').value.trim();
@@ -5166,15 +5623,21 @@
       err.textContent = '⏳ 驗證帳號中...';
 
       // Try Firebase Realtime DB first if available
+      initFirebase();
       if (fbDb) {
         try {
-          const snap = await fbDb.ref(`dawn_rpg/accounts/${u}`).once('value');
+          const fk = fbSafeKey(u);
+          const snap = await fbDb.ref(`dawn_rpg/accounts/${fk}`).once('value');
           const cloudAcc = snap.val();
           if (cloudAcc) {
-            if (cloudAcc.pwHash !== pwH) { err.textContent = '❌ 密碼錯誤！'; return; }
+            if (cloudAcc.pwHash && cloudAcc.pwHash !== pwH) { err.textContent = '❌ 密碼錯誤！'; return; }
             if (cloudAcc.saveState) {
-              try { localStorage.setItem('dawn_save_' + u, JSON.stringify(cloudAcc.saveState)); } catch (e) {}
-              const idxAll = getAccountsIndex(); idxAll[u] = { pwHash: pwH, createdAt: cloudAcc.createdAt || Date.now() }; saveAccountsIndex(idxAll);
+              const localRaw = localStorage.getItem('dawn_save_' + u);
+              const localSave = localRaw ? JSON.parse(localRaw) : null;
+              if (!localSave || (cloudAcc.saveState.lastSaveTs || 0) >= (localSave.lastSaveTs || 0)) {
+                try { localStorage.setItem('dawn_save_' + u, JSON.stringify(cloudAcc.saveState)); } catch (e) {}
+              }
+              const idxAll = getAccountsIndex(); idxAll[u] = { pwHash: cloudAcc.pwHash || pwH, createdAt: cloudAcc.createdAt || Date.now() }; saveAccountsIndex(idxAll);
             }
           }
         } catch (e) {}
@@ -5219,7 +5682,7 @@
     document.getElementById('reg-sex-m').onclick = () => { selGender = 'm'; renderGrid(); };
     document.getElementById('reg-sex-f').onclick = () => { selGender = 'f'; renderGrid(); };
 
-    document.getElementById('reg-start-btn').onclick = () => {
+    document.getElementById('reg-start-btn').onclick = async () => {
       const u = document.getElementById('reg-user').value.trim();
       const pw = document.getElementById('reg-pass').value;
       const nm = document.getElementById('reg-name').value.trim() || '破曉旅人';
@@ -5228,9 +5691,19 @@
       if (!pw || pw.length < 4) { err.textContent = '❌ 密碼至少需要 4 個字元'; return; }
       const all = getAccountsIndex();
       if (all[u]) { err.textContent = '❌ 此帳號已被註冊，請換一個名稱或直接登入'; return; }
+      initFirebase();
+      if (fbDb) {
+        try {
+          err.textContent = '⏳ 正在檢查雲端帳號與註冊...';
+          const snap = await fbDb.ref(`dawn_rpg/accounts/${fbSafeKey(u)}/pwHash`).once('value');
+          if (snap.val()) { err.textContent = '❌ 此帳號已在雲端註冊，請直接登入'; return; }
+        } catch (e) {}
+      }
       err.textContent = '';
 
-      all[u] = { pwHash: hashPassword(pw), createdAt: Date.now() };
+      const pwHash = hashPassword(pw);
+      const createdAt = Date.now();
+      all[u] = { pwHash, createdAt };
       saveAccountsIndex(all);
 
       const j0 = JOBS['t0_' + selLine];
@@ -5245,6 +5718,11 @@
       currentUsername = u;
       try { localStorage.setItem(CURRENT_USER_KEY, u); } catch (e) {}
       saveState();
+      if (fbDb) {
+        try {
+          fbDb.ref(`dawn_rpg/accounts/${fbSafeKey(u)}`).set({ pwHash, createdAt, saveState: S }).catch(() => {});
+        } catch (e) {}
+      }
 
       bd.style.display = 'none';
       renderAvatar(); renderHotbar(); enterMap('field', 0); updateHud();
@@ -5254,6 +5732,7 @@
   }
 
   window.onload = function() {
+    initFirebase();
     for (const k in HD_BG_SOURCES) { const im = new Image(); im.src = HD_BG_SOURCES[k]; HD_BG_IMAGES[k] = im; }
     for (const k in HD_SPRITE_SOURCES) {
       const im = new Image();
@@ -5269,6 +5748,7 @@
     enterMap('field', S.mapId);
     addLog('sys', '歡迎來到《破曉幻界》！你目前身處「破曉主城」新手村，可點擊各 NPC 或踩右側傳送陣前往野外打怪！');
     lastFrameTs = performance.now();
+    connectLiveWebSocket();
     if (!S.registered) openRegistrationModal();
     else if (S.pendingOfflineSec >= 60) openModal('offline');
     requestAnimationFrame(gameLoop);
