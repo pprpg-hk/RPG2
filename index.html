@@ -64,6 +64,49 @@
   .hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
   .hud-layer > * { pointer-events: auto; }
 
+  /* Collapsible HUD Toggle Buttons */
+  .hud-min-btn {
+    background: rgba(20, 24, 38, 0.92); border: 1px solid var(--gold-dim); color: var(--gold-bright);
+    border-radius: 5px; cursor: pointer; font-size: 11px; font-weight: 800; line-height: 1;
+    padding: 2px 6px; display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: border-color 0.15s, background 0.15s;
+  }
+  .hud-min-btn:hover { border-color: var(--gold-bright); background: rgba(48, 38, 22, 0.95); }
+
+  #hud-top-left.hud-collapsed { padding: 5px 9px; gap: 6px; }
+  #hud-top-left.hud-collapsed #avatar-canvas,
+  #hud-top-left.hud-collapsed .res-row,
+  #hud-top-left.hud-collapsed .job-badge { display: none; }
+
+  #hud-top-right.hud-collapsed .minimap-card { width: auto; min-width: 140px; }
+  #hud-top-right.hud-collapsed #minimap-canvas,
+  #hud-top-right.hud-collapsed .minimap-foot,
+  #hud-top-right.hud-collapsed #online-pill,
+  #hud-top-right.hud-collapsed .util-row { display: none !important; }
+  #hud-top-right .util-row.util-collapsed { display: none !important; }
+
+  #hud-action-bar.hud-collapsed { padding: 4px 10px; gap: 6px; }
+  #hud-action-bar.hud-collapsed .orb-wrap,
+  #hud-action-bar.hud-collapsed .auto-col,
+  #hud-action-bar.hud-collapsed .pot-col,
+  #hud-action-bar.hud-collapsed .skill-slots { display: none !important; }
+  #action-bar-min-lbl { display: none; font-size: 11px; font-weight: 800; color: var(--gold-bright); }
+  #hud-action-bar.hud-collapsed #action-bar-min-lbl { display: inline; }
+
+  #hud-menu-wrap {
+    position: absolute; bottom: 16px; right: 10px;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  }
+  #hud-menu-wrap #hud-menu-grid { position: static; }
+  #hud-menu-wrap.hud-collapsed #hud-menu-grid { display: none; }
+
+  #btn-zen-restore {
+    display: none; position: absolute; top: 10px; right: 10px; z-index: 25;
+    padding: 5px 10px; font-size: 11.5px;
+  }
+  body.hud-zen-mode .hud-layer > *:not(#btn-zen-restore) { display: none !important; }
+  body.hud-zen-mode #btn-zen-restore { display: inline-flex !important; }
+
   /* Top Left */
   #hud-top-left {
     position: absolute; top: 10px; left: 10px;
@@ -463,6 +506,7 @@
           <span class="res-item" style="color:#c084fc">🔮 <span id="ui-stones">15</span></span>
         </div>
       </div>
+      <button class="hud-min-btn" id="btn-min-top-left" title="縮小/展開角色資訊">−</button>
     </div>
 
     <!-- Top Center -->
@@ -487,7 +531,10 @@
       <div class="rpg-box minimap-card">
         <div class="minimap-head">
           <span class="map-name-lbl" id="ui-map-name">00. 破曉主城</span>
-          <button class="rpg-btn" style="padding:2px 6px;font-size:10px;" id="btn-return-town">回城</button>
+          <div style="display:flex;gap:3px;align-items:center;">
+            <button class="rpg-btn" style="padding:2px 6px;font-size:10px;" id="btn-return-town">回城</button>
+            <button class="hud-min-btn" id="btn-min-top-right" title="縮小/展開小地圖與功能列">−</button>
+          </div>
         </div>
         <canvas id="minimap-canvas" width="160" height="70"></canvas>
         <div class="minimap-foot">
@@ -497,7 +544,10 @@
       </div>
       <div id="online-pill" class="rpg-box" title="點擊查看目前在線玩家列表" style="padding:4px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;border:1.5px solid #22c55e;background:rgba(12,24,18,0.88);margin-bottom:4px;width:176px;">
         <span style="color:#dcfce7;font-weight:700;">🟢 在線玩家</span>
-        <b id="ui-online-cnt" style="color:#4ade80;">1 人</b>
+        <span style="display:inline-flex;align-items:center;gap:5px;">
+          <b id="ui-online-cnt" style="color:#4ade80;">1 人</b>
+          <button class="hud-min-btn" id="btn-min-util" title="收起/展開快捷圖示列" style="padding:1px 5px;font-size:10px;">▾</button>
+        </span>
       </div>
       <div class="util-row" style="flex-wrap:wrap;justify-content:flex-end;max-width:176px;">
         <button class="rpg-btn icon-btn" id="btn-events" title="限時活動 (打怪/升級)">🎉<span class="red-dot" id="dot-event"></span></button>
@@ -512,6 +562,7 @@
         <button class="rpg-btn icon-btn" id="btn-audio" title="音效開關">🔊</button>
         <button class="rpg-btn icon-btn" id="btn-check-update" title="檢查遊戲更新">🔄<span class="red-dot" id="dot-update"></span></button>
         <button class="rpg-btn icon-btn" id="btn-gm" title="GM 管理控制台" style="display:none;border-color:#f59e0b;color:#fde047;">🛠️</button>
+        <button class="rpg-btn icon-btn" id="btn-hud-zen" title="一鍵隱藏全部介面 (快捷鍵 H)">👁️</button>
         <button class="rpg-btn icon-btn" id="btn-settings" title="存檔與設定">⚙️</button>
       </div>
     </div>
@@ -558,17 +609,23 @@
         <div class="orb-fill" id="orb-mp-fill" style="height:100%"></div>
         <span class="orb-text" id="orb-mp-txt">100%</span>
       </div>
+      <span id="action-bar-min-lbl">⚔️ 技能列</span>
+      <button class="hud-min-btn" id="btn-min-action-bar" title="縮小/展開技能列">−</button>
     </div>
 
     <!-- Bottom Right 6 Menus -->
-    <div id="hud-menu-grid">
-      <button class="rpg-btn menu-btn" data-modal="char"><span class="m-ico">🛡️</span>角色<span class="red-dot" id="dot-job"></span></button>
-      <button class="rpg-btn menu-btn" data-modal="bag"><span class="m-ico">🎒</span>行囊</button>
-      <button class="rpg-btn menu-btn" data-modal="skills"><span class="m-ico">✨</span>技能</button>
-      <button class="rpg-btn menu-btn" data-modal="world"><span class="m-ico">🗺️</span>地圖</button>
-      <button class="rpg-btn menu-btn" data-modal="tower"><span class="m-ico">🗼</span>無限塔</button>
-      <button class="rpg-btn menu-btn" data-modal="shop"><span class="m-ico">🏪</span>商店</button>
+    <div id="hud-menu-wrap">
+      <button class="hud-min-btn" id="btn-min-menu-grid" title="縮小/展開主選單" style="padding:3px 8px;">☰ 選單 −</button>
+      <div id="hud-menu-grid">
+        <button class="rpg-btn menu-btn" data-modal="char"><span class="m-ico">🛡️</span>角色<span class="red-dot" id="dot-job"></span></button>
+        <button class="rpg-btn menu-btn" data-modal="bag"><span class="m-ico">🎒</span>行囊</button>
+        <button class="rpg-btn menu-btn" data-modal="skills"><span class="m-ico">✨</span>技能</button>
+        <button class="rpg-btn menu-btn" data-modal="world"><span class="m-ico">🗺️</span>地圖</button>
+        <button class="rpg-btn menu-btn" data-modal="tower"><span class="m-ico">🗼</span>無限塔</button>
+        <button class="rpg-btn menu-btn" data-modal="shop"><span class="m-ico">🏪</span>商店</button>
+      </div>
     </div>
+    <button class="rpg-btn" id="btn-zen-restore" title="顯示所有遊戲介面 (快捷鍵 H)">👁️ 顯示介面</button>
   </div>
 
   <!-- Bottom Edge XP Bar -->
@@ -2855,7 +2912,7 @@
         S.activePet = S.petsOwned.pet_slime ? 'pet_slime' : (Object.keys(S.petsOwned)[0] || '');
       }
       S.maidTrialExpiresTs = 0;
-      updateHud(); saveGame();
+      updateHud(); saveState();
       showToast('⏰ 見習女僕 5 分鐘試玩時間已結束，已自動收回！擊敗 Lv.80+ 首領有機會掉落永久【破曉星穹女僕長】！');
       if (currentModal === 'shop') renderModal();
     }
@@ -4860,11 +4917,11 @@
           <div style="font-size:10px;color:var(--green);line-height:1.35;">被動【${p.passiveName}】：${p.passiveDesc}</div>
           <div style="font-size:10px;color:#7dd3fc;line-height:1.35;">主動【${p.activeName}】：${p.activeDesc}（CD ${p.activeCd}s）</div>
           ${star > 0
-            ? `<button class="rpg-btn ${act ? 'success' : 'primary'}" style="width:100%;margin-top:auto;" data-upet="${p.id}">${act ? '★ 出戰中' : '出戰'}</button>`
+            ? `<button class="rpg-btn ${act ? 'success' : 'primary'}" style="width:100%;margin-top:auto;" data-upet="${p.id}">${act ? '★ 出戰中 (點擊收回)' : '出戰'}</button>`
             : `<button class="rpg-btn" style="width:100%;margin-top:auto;" disabled>🔒 首領 0.1% 掉落</button>`}
         </div>`;
       }).join('')}</div>`;
-      bodyEl.querySelectorAll('[data-upet]').forEach(b => b.addEventListener('click', () => { S.activePet = b.dataset.upet; SFX.coin(); updateHud(); renderModal(); }));
+      bodyEl.querySelectorAll('[data-upet]').forEach(b => b.addEventListener('click', () => { const pid = b.dataset.upet; S.activePet = (S.activePet === pid) ? '' : pid; SFX.coin(); updateHud(); saveState(); renderModal(); }));
     }
   }
 
@@ -5277,9 +5334,40 @@
       document.querySelectorAll('#log-tabs .log-tab').forEach(x => x.classList.remove('active'));
       t.classList.add('active'); activeLogTab = t.dataset.ch; renderLog();
     }));
-    document.getElementById('btn-log-toggle').addEventListener('click', e => {
-      const box = document.getElementById('hud-log'); box.classList.toggle('collapsed');
-      e.currentTarget.textContent = box.classList.contains('collapsed') ? '▲' : '▼';
+    const HUD_COLLAPSE_KEY = 'dawn_hud_collapsed_v1';
+    const loadHudCollapse = () => { try { return JSON.parse(localStorage.getItem(HUD_COLLAPSE_KEY) || '{}'); } catch (e) { return {}; } };
+    const saveHudCollapse = (st) => { try { localStorage.setItem(HUD_COLLAPSE_KEY, JSON.stringify(st)); } catch (e) {} };
+    const hudC = loadHudCollapse();
+
+    const bindHudCollapse = (btnId, targetEl, cls, key, openTxt, closeTxt) => {
+      const btn = document.getElementById(btnId);
+      if (!btn || !targetEl) return;
+      if (hudC[key]) targetEl.classList.add(cls);
+      btn.textContent = targetEl.classList.contains(cls) ? openTxt : closeTxt;
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        targetEl.classList.toggle(cls);
+        const isCol = targetEl.classList.contains(cls);
+        btn.textContent = isCol ? openTxt : closeTxt;
+        hudC[key] = isCol;
+        saveHudCollapse(hudC);
+      });
+    };
+
+    bindHudCollapse('btn-log-toggle', document.getElementById('hud-log'), 'collapsed', 'log', '▲', '▼');
+    bindHudCollapse('btn-min-top-left', document.getElementById('hud-top-left'), 'hud-collapsed', 'topLeft', '+', '−');
+    bindHudCollapse('btn-min-top-right', document.getElementById('hud-top-right'), 'hud-collapsed', 'topRight', '+', '−');
+    bindHudCollapse('btn-min-util', document.querySelector('#hud-top-right .util-row'), 'util-collapsed', 'utilRow', '▸', '▾');
+    bindHudCollapse('btn-min-action-bar', document.getElementById('hud-action-bar'), 'hud-collapsed', 'actionBar', '+', '−');
+    bindHudCollapse('btn-min-menu-grid', document.getElementById('hud-menu-wrap'), 'hud-collapsed', 'menuGrid', '☰ 選單 +', '☰ 選單 −');
+
+    const toggleZenHud = () => document.body.classList.toggle('hud-zen-mode');
+    document.getElementById('btn-hud-zen')?.addEventListener('click', toggleZenHud);
+    document.getElementById('btn-zen-restore')?.addEventListener('click', toggleZenHud);
+    window.addEventListener('keydown', e => {
+      if (e.key && e.key.toLowerCase() === 'h' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        toggleZenHud();
+      }
     });
   }
 
